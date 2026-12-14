@@ -68,6 +68,7 @@ pub const ComputedStyle = struct {
 pub const StyleSheetManager = struct {
     allocator: std.mem.Allocator,
     external_sheets: std.ArrayList([]u8) = .empty,
+    cached_css: ?[]u8 = null,
     cssom: ?*ffi.ZCssCssom = null,
     index: ?*ffi.ZCssCascadeIndex = null,
     cached_env: MediaEnv = .{},
@@ -97,6 +98,10 @@ pub const StyleSheetManager = struct {
             ffi.zcss_cssom_destroy(om);
             self.cssom = null;
         }
+        if (self.cached_css) |buf| {
+            self.allocator.free(buf);
+            self.cached_css = null;
+        }
     }
 
     pub fn addStylesheet(self: *StyleSheetManager, css: []const u8) !void {
@@ -113,7 +118,7 @@ pub const StyleSheetManager = struct {
         self.invalidateCache();
 
         var combined: std.ArrayList(u8) = .empty;
-        defer combined.deinit(self.allocator);
+        errdefer combined.deinit(self.allocator);
 
         // 1. Collect all <style> elements in document order
         try collectStyleTags(self.allocator, root, &combined, 0);
@@ -124,12 +129,18 @@ pub const StyleSheetManager = struct {
             try combined.appendSlice(self.allocator, sheet);
         }
 
-        const css_ptr: ?[*]const u8 = if (combined.items.len == 0) null else combined.items.ptr;
-        const om = ffi.zcss_cssom_parse(css_ptr, combined.items.len) orelse return error.OutOfMemory;
+        // Keep backing CSS buffer alive for the entire lifetime of cssom + index
+        // (z-css uses zero-copy slices into clean ASCII input).
+        const owned_css = try combined.toOwnedSlice(self.allocator);
+        errdefer self.allocator.free(owned_css);
+
+        const css_ptr: ?[*]const u8 = if (owned_css.len == 0) null else owned_css.ptr;
+        const om = ffi.zcss_cssom_parse(css_ptr, owned_css.len) orelse return error.OutOfMemory;
         errdefer ffi.zcss_cssom_destroy(om);
 
         const c_env = env.toFfi();
         const idx = ffi.zcss_cascade_index_create(om, &c_env) orelse return error.OutOfMemory;
+        self.cached_css = owned_css;
         self.cssom = om;
         self.index = idx;
         self.cached_env = env;
