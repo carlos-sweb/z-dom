@@ -85,6 +85,7 @@ pub fn build(b: *std.Build) void {
         "tests/selectors_test.zig",
         "tests/style_test.zig",
         "tests/events_test.zig",
+        "tests/wpt_dom_test.zig",
     };
 
     for (test_files) |tf| {
