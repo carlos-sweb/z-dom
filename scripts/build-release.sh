@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="0.1.0"
+VERSION="1.0.0"
 TAG="v${VERSION}"
 DIST_DIR="dist/${TAG}"
 STAGE_DIR="${DIST_DIR}/stage"
 DEPS_DIR="${DIST_DIR}/deps"
 ARCHIVE="libzdom-${TAG}.tar.gz"
 
-ZHTML_TAG="${ZHTML_TAG:-v0.1.1}"
+ZHTML_TAG="${ZHTML_TAG:-v0.1.2}"
 ZCSS_TAG="${ZCSS_TAG:-v1.0.1}"
 
 STATIC_UNIX_TARGETS=(

@@ -9,3 +9,4 @@ zig-cache/
 *.dll
 *.lib
 *~
+bench/*/.cache/

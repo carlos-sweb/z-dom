@@ -15,27 +15,33 @@ const NODE_ELEMENT: c_int = 2;
 const MAX_DEPTH: usize = 512;
 
 pub fn matches(node: *const Node, selector_css: []const u8) Error!bool {
+    return matchesWithVTable(node, selector_css, ffi.zhtml_get_dom_vtable(), null);
+}
+
+pub fn matchesWithVTable(node: *const Node, selector_css: []const u8, vt: *const ffi.ZHtmlDomVTable, ctx: ?*anyopaque) Error!bool {
     if (ffi.zhtml_node_get_kind(node) != NODE_ELEMENT) return false;
     const sel = ffi.zcss_selector_parse(if (selector_css.len == 0) null else selector_css.ptr, selector_css.len) orelse
         return error.InvalidSelector;
     defer ffi.zcss_selector_destroy(sel);
 
-    const vt = ffi.zhtml_get_dom_vtable();
-    return ffi.zcss_selector_matches(sel, vt, node, null) != 0;
+    return ffi.zcss_selector_matches(sel, vt, node, ctx) != 0;
 }
 
 pub fn closest(start_node: *Node, selector_css: []const u8) Error!?*Node {
+    return closestWithVTable(start_node, selector_css, ffi.zhtml_get_dom_vtable(), null);
+}
+
+pub fn closestWithVTable(start_node: *Node, selector_css: []const u8, vt: *const ffi.ZHtmlDomVTable, ctx: ?*anyopaque) Error!?*Node {
     const sel = ffi.zcss_selector_parse(if (selector_css.len == 0) null else selector_css.ptr, selector_css.len) orelse
         return error.InvalidSelector;
     defer ffi.zcss_selector_destroy(sel);
 
-    const vt = ffi.zhtml_get_dom_vtable();
     var cur: ?*Node = start_node;
     var hops: usize = 0;
     while (cur) |n| : (hops += 1) {
         if (hops > MAX_DEPTH) break;
         if (ffi.zhtml_node_get_kind(n) == NODE_ELEMENT) {
-            if (ffi.zcss_selector_matches(sel, vt, n, null) != 0) return n;
+            if (ffi.zcss_selector_matches(sel, vt, n, ctx) != 0) return n;
         }
         cur = ffi.zhtml_node_parent(n);
     }
@@ -43,36 +49,42 @@ pub fn closest(start_node: *Node, selector_css: []const u8) Error!?*Node {
 }
 
 pub fn querySelector(root: *Node, selector_css: []const u8) Error!?*Node {
+    return querySelectorWithVTable(root, selector_css, ffi.zhtml_get_dom_vtable(), null);
+}
+
+pub fn querySelectorWithVTable(root: *Node, selector_css: []const u8, vt: *const ffi.ZHtmlDomVTable, ctx: ?*anyopaque) Error!?*Node {
     const sel = ffi.zcss_selector_parse(if (selector_css.len == 0) null else selector_css.ptr, selector_css.len) orelse
         return error.InvalidSelector;
     defer ffi.zcss_selector_destroy(sel);
 
-    const vt = ffi.zhtml_get_dom_vtable();
-    return findFirst(root, sel, vt, 0);
+    return findFirst(root, sel, vt, ctx, 0);
 }
 
-fn findFirst(parent: *Node, sel: *const ffi.ZCssSelector, vt: *const ffi.ZHtmlDomVTable, depth: usize) ?*Node {
+fn findFirst(parent: *Node, sel: *const ffi.ZCssSelector, vt: *const ffi.ZHtmlDomVTable, ctx: ?*anyopaque, depth: usize) ?*Node {
     if (depth > MAX_DEPTH) return null;
     var cur = ffi.zhtml_node_first_child(parent);
     while (cur) |ch| {
         if (ffi.zhtml_node_get_kind(ch) == NODE_ELEMENT) {
-            if (ffi.zcss_selector_matches(sel, vt, ch, null) != 0) return ch;
+            if (ffi.zcss_selector_matches(sel, vt, ch, ctx) != 0) return ch;
         }
-        if (findFirst(ch, sel, vt, depth + 1)) |found| return found;
+        if (findFirst(ch, sel, vt, ctx, depth + 1)) |found| return found;
         cur = ffi.zhtml_node_next_sibling(ch);
     }
     return null;
 }
 
 pub fn querySelectorAll(allocator: std.mem.Allocator, root: *Node, selector_css: []const u8) Error![]*Node {
+    return querySelectorAllWithVTable(allocator, root, selector_css, ffi.zhtml_get_dom_vtable(), null);
+}
+
+pub fn querySelectorAllWithVTable(allocator: std.mem.Allocator, root: *Node, selector_css: []const u8, vt: *const ffi.ZHtmlDomVTable, ctx: ?*anyopaque) Error![]*Node {
     const sel = ffi.zcss_selector_parse(if (selector_css.len == 0) null else selector_css.ptr, selector_css.len) orelse
         return error.InvalidSelector;
     defer ffi.zcss_selector_destroy(sel);
 
-    const vt = ffi.zhtml_get_dom_vtable();
     var out: std.ArrayList(*Node) = .empty;
     errdefer out.deinit(allocator);
-    try collectAll(allocator, root, sel, vt, &out, 0);
+    try collectAll(allocator, root, sel, vt, ctx, &out, 0);
     return out.toOwnedSlice(allocator) catch return error.OutOfMemory;
 }
 
@@ -81,6 +93,7 @@ fn collectAll(
     parent: *Node,
     sel: *const ffi.ZCssSelector,
     vt: *const ffi.ZHtmlDomVTable,
+    ctx: ?*anyopaque,
     out: *std.ArrayList(*Node),
     depth: usize,
 ) Error!void {
@@ -88,11 +101,11 @@ fn collectAll(
     var cur = ffi.zhtml_node_first_child(parent);
     while (cur) |ch| {
         if (ffi.zhtml_node_get_kind(ch) == NODE_ELEMENT) {
-            if (ffi.zcss_selector_matches(sel, vt, ch, null) != 0) {
+            if (ffi.zcss_selector_matches(sel, vt, ch, ctx) != 0) {
                 out.append(allocator, ch) catch return error.OutOfMemory;
             }
         }
-        try collectAll(allocator, ch, sel, vt, out, depth + 1);
+        try collectAll(allocator, ch, sel, vt, ctx, out, depth + 1);
         cur = ffi.zhtml_node_next_sibling(ch);
     }
 }

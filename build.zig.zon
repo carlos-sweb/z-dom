@@ -1,6 +1,6 @@
 .{
     .name = .z_dom,
-    .version = "0.1.0",
+    .version = "1.0.0",
     .fingerprint = 0x789619f6c3a94e21,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{},

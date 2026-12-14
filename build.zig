@@ -86,6 +86,11 @@ pub fn build(b: *std.Build) void {
         "tests/style_test.zig",
         "tests/events_test.zig",
         "tests/wpt_dom_test.zig",
+        "tests/wpt_dom_nodes_test.zig",
+        "tests/wpt_events_test.zig",
+        "tests/wpt_observers_test.zig",
+        "tests/wpt_cssom_state_test.zig",
+        "tests/wpt_range_shadow_test.zig",
     };
 
     for (test_files) |tf| {

@@ -152,8 +152,18 @@ pub const StyleSheetManager = struct {
     /// properties (`color`, `font-size`, `--*` custom properties) propagate accurately,
     /// and applying each node's inline `style="..."` attribute automatically.
     pub fn computeStyle(self: *StyleSheetManager, root: *const Node, node: *const Node, env: MediaEnv) !ComputedStyle {
+        return self.computeStyleWithVTable(root, node, env, ffi.zhtml_get_dom_vtable(), null);
+    }
+
+    pub fn computeStyleWithVTable(
+        self: *StyleSheetManager,
+        root: *const Node,
+        node: *const Node,
+        env: MediaEnv,
+        vt: *const ffi.ZHtmlDomVTable,
+        ctx: ?*anyopaque,
+    ) !ComputedStyle {
         const idx = try self.ensureIndex(root, env);
-        const vt = ffi.zhtml_get_dom_vtable();
 
         // Build ancestor chain [top_element, ..., node]
         var chain: std.ArrayList(*const Node) = .empty;
@@ -184,7 +194,7 @@ pub const StyleSheetManager = struct {
                 idx,
                 vt,
                 elem,
-                null,
+                ctx,
                 parent_style,
                 inline_ptr,
                 inline_css.len,
